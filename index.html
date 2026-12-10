@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AFRAID OF MONSTERS // MOBILE</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030303;
+      font-family: 'Courier New', Courier, monospace;
+      color: #d4d4d4;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Post-process overlays */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at center, transparent 48%, rgba(0, 0, 0, 0.88) 100%);
+    }
+
+    #fxOverlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      mix-blend-mode: screen;
+    }
+
+    #damageFlash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: radial-gradient(circle, rgba(140, 0, 0, 0.12) 25%, rgba(165, 0, 0, 0.78) 100%);
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
+    }
+
+    #screamOverlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.04) 0px,
+        rgba(0, 0, 0, 0.35) 3px,
+        rgba(120, 0, 0, 0.15) 6px
+      );
+      opacity: 0;
+    }
+
+    /* Main Menu */
+    #mainMenu {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 24px;
+      background: linear-gradient(90deg, rgba(4, 4, 5, 0.92) 0%, rgba(4, 4, 5, 0.58) 55%, rgba(4, 4, 5, 0.25) 100%);
+    }
+
+    .menu-header {
+      margin-top: 10px;
+    }
+
+    .menu-tag {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: #8a2323;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .menu-title {
+      font-size: clamp(28px, 6.5vw, 52px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #e2e2e2;
+      text-shadow: 0 0 18px rgba(150, 0, 0, 0.55), 2px 2px 0 #000;
+      line-height: 1.05;
+    }
+
+    .menu-sub {
+      font-size: 12px;
+      color: #777;
+      margin-top: 6px;
+      letter-spacing: 1.5px;
+    }
+
+    .menu-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 340px;
+    }
+
+    .menu-btn {
+      background: rgba(14, 14, 16, 0.85);
+      border: 1px solid #35353a;
+      border-left: 3px solid #7a1c1c;
+      color: #dcdcdc;
+      padding: 13px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .menu-btn:active {
+      background: rgba(110, 20, 20, 0.45);
+      border-color: #b82828;
+      transform: scale(0.98);
+    }
+
+    .chapter-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chap-btn {
+      flex: 1;
+      padding: 10px 8px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-align: center;
+      border-left: 1px solid #35353a;
+    }
+
+    .chap-btn.active {
+      border-color: #9e2222;
+      background: rgba(120, 20, 20, 0.3);
+      color: #fff;
+    }
+
+    .slider-box {
+      background: rgba(10, 10, 12, 0.78);
+      border: 1px solid #28282c;
+      padding: 10px 12px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #999;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #9e2222;
+      touch-action: pan-x;
+    }
+
+    .menu-footer {
+      font-size: 11px;
+      color: #5a5a5e;
+      letter-spacing: 1px;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+    }
+
+    #topLeft {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 175px;
+    }
+
+    .bar-wrap {
+      background: rgba(8, 8, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 4px 6px;
+    }
+
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: #aaa;
+      margin-bottom: 3px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 5px;
+      background: #18181b;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.1s linear;
+    }
+
+    #hpFill { background: #9c1f1f; }
+    #stamFill { background: #49758a; }
+    #batFill { background: #b5942e; }
+
+    #invRow {
+      display: flex;
+      gap: 8px;
+      font-size: 11px;
+      color: #bbb;
+      background: rgba(8, 8, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 5px 7px;
+    }
+
+    #topRight {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-pill-btn {
+      background: rgba(12, 12, 15, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ccc;
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 1px;
+      padding: 6px 9px;
+      cursor: pointer;
+    }
+
+    #objectiveText {
+      font-size: 11px;
+      color: #c9a769;
+      background: rgba(8, 8, 10, 0.75);
+      border-right: 2px solid #9c1f1f;
+      padding: 5px 8px;
+      text-align: right;
+      max-width: 210px;
+      pointer-events: none;
+    }
+
+    /* Boss bar */
+    #bossHud {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(320px, 52vw);
+      display: none;
+      background: rgba(10, 4, 4, 0.85);
+      border: 1px solid #591616;
+      padding: 5px 8px;
+    }
+
+    #bossName {
+      font-size: 10px;
+      color: #d44;
+      letter-spacing: 2px;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    #bossFill {
+      height: 6px;
+      width: 100%;
+      background: #a81c1c;
+    }
+
+    /* Crosshair & Prompts */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      margin: -2px 0 0 -2px;
+      border-radius: 50%;
+      background: rgba(230, 230, 230, 0.65);
+      box-shadow: 0 0 4px #000;
+    }
+
+    #centerMsg {
+      position: absolute;
+      top: 34%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      color: #e5e5e5;
+      text-shadow: 0 2px 6px #000;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 6px 12px;
+      opacity: 0;
+      transition: opacity 0.25s;
+      text-align: center;
+      max-width: 80vw;
+    }
+
+    #interactBtn {
+      position: absolute;
+      top: 56%;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      display: none;
+      background: rgba(18, 18, 20, 0.9);
+      border: 1px solid #b58d3d;
+      color: #f0d799;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      padding: 9px 16px;
+      box-shadow: 0 0 14px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Touch Zones */
+    #joyZone {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 44%;
+      height: 58%;
+      pointer-events: auto;
+    }
+
+    #lookZone {
+      position: absolute;
+      right: 0;
+      top: 14%;
+      width: 56%;
+      height: 86%;
+      pointer-events: auto;
+    }
+
+    #joyBase {
+      position: absolute;
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.04);
+      display: none;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    #joyKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(200, 200, 200, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Action Buttons */
+    #actionCluster {
+      position: absolute;
+      right: 16px;
+      bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      gap: 9px;
+      pointer-events: auto;
+      z-index: 12;
+    }
+
+    .act-btn {
+      height: 54px;
+      background: rgba(14, 14, 17, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ddd;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+    }
+
+    .act-btn:active, .act-btn.active {
+      background: rgba(130, 24, 24, 0.55);
+      border-color: #d43b3b;
+      color: #fff;
+    }
+
+    #btnAttack {
+      grid-column: span 2;
+      height: 60px;
+      background: rgba(95, 18, 18, 0.65);
+      border-color: rgba(210, 60, 60, 0.45);
+      font-size: 12px;
+    }
+
+    /* Note Modal & End Screens */
+    .modal-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(3, 3, 4, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .note-paper {
+      background: #171512;
+      border: 1px solid #4a3f32;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.95);
+      max-width: 440px;
+      width: 100%;
+      padding: 22px 20px;
+      text-align: left;
+      color: #d6cbb8;
+    }
+
+    .note-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #b8443b;
+      border-bottom: 1px solid #383026;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      letter-spacing: 1px;
+    }
+
+    .note-body {
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-line;
+      margin-bottom: 18px;
+    }
+
+    .end-title {
+      font-size: 32px;
+      letter-spacing: 4px;
+      color: #a81c1c;
+      margin-bottom: 10px;
+    }
+
+    .end-desc {
+      font-size: 13px;
+      color: #aaa;
+      max-width: 400px;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="vignette"></div>
+  <div id="fxOverlay"></div>
+  <div id="damageFlash"></div>
+  <div id="screamOverlay"></div>
+
+  <!-- MAIN MENU -->
+  <div id="mainMenu">
+    <div class="menu-header">
+      <div class="menu-tag">PSYCHOLOGICAL HORROR // MOBILE BUILD</div>
+      <div class="menu-title">AFRAID OF<br>MONSTERS</div>
+      <div class="menu-sub">EDICAO PORTATIL • PBR OTIMIZADO</div>
+    </div>
+
+    <div class="menu-body">
+      <button id="btnStart" class="menu-btn" type="button">INICIAR</button>
+
+      <div class="chapter-row">
+        <button id="chap1Btn" class="menu-btn chap-btn active" type="button">CAP. 1: HOSPITAL</button>
+        <button id="chap2Btn" class="menu-btn chap-btn" type="button">CAP. 2: SUBSOLO</button>
+      </div>
+
+      <div class="slider-box">
+        <div class="slider-label">
+          <span>SENSIBILIDADE TOQUE</span>
+          <span id="sensVal">1.0x</span>
+        </div>
+        <input id="sensSlider" type="range" min="0.4" max="2.4" step="0.1" value="1.0" />
+      </div>
+    </div>
+
+    <div class="menu-footer">USE FONES DE OUVIDO • TOQUE E ARRASTE PARA OLHAR</div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud">
+    <div id="topLeft">
+      <div class="bar-wrap">
+        <div class="bar-head"><span>SAUDE</span><span id="hpNum">100</span></div>
+        <div class="bar-track"><div id="hpFill" class="bar-fill"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-head"><span>FOLEGO</span><span id="stamNum">100%</span></div>
+        <div class="bar-track"><div id="stamFill" class="bar-fill"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-head"><span>LANTERNA</span><span id="batNum">100%</span></div>
+        <div class="bar-track"><div id="batFill" class="bar-fill"></div></div>
+      </div>
+      <div id="invRow">
+        <span>PILULAS: <strong id="pillCount">1</strong></span>
+        <span>|</span>
+        <span>9MM: <strong id="ammoCount">12/12</strong></span>
+      </div>
+    </div>
+
+    <div id="bossHud">
+      <div id="bossName">O VICIO // ABOMINACAO</div>
+      <div class="bar-track"><div id="bossFill"></div></div>
+    </div>
+
+    <div id="topRight">
+      <div style="display:flex; gap:6px;">
+        <button id="gfxBtn" class="hud-pill-btn" type="button">PBR: EQUIL. | 60 FPS</button>
+        <button id="menuReturnBtn" class="hud-pill-btn" type="button">MENU</button>
+      </div>
+      <div id="objectiveText">OBJETIVO: ENCONTRE A CHAVE DA SAIDA</div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="centerMsg"></div>
+    <button id="interactBtn" type="button">INTERAGIR</button>
+
+    <div id="joyZone">
+      <div id="joyBase"><div id="joyKnob"></div></div>
+    </div>
+    <div id="lookZone"></div>
+
+    <div id="actionCluster">
+      <button id="btnLight" class="act-btn active" type="button">LUZ</button>
+      <button id="btnPill" class="act-btn" type="button">PILULA</button>
+      <button id="btnSprint" class="act-btn" type="button">CORRER</button>
+      <button id="btnAttack" class="act-btn" type="button">ATACAR</button>
+      <button id="btnWeapon" class="act-btn" type="button">CANO</button>
+    </div>
+  </div>
+
+  <!-- NOTE MODAL -->
+  <div id="noteModal" class="modal-screen">
+    <div class="note-paper">
+      <div id="noteTitle" class="note-title">REGISTRO #01</div>
+      <div id="noteBody" class="note-body"></div>
+      <button id="closeNoteBtn" class="menu-btn" style="width:100%; text-align:center;" type="button">FECHAR NOTA</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY MODAL -->
+  <div id="endModal" class="modal-screen">
+    <div id="endTitle" class="end-title">VOCE SUCUMBIU</div>
+    <div id="endDesc" class="end-desc">As vozes tomaram conta dos corredores escuros.</div>
+    <button id="restartBtn" class="menu-btn" style="min-width:220px; text-align:center;" type="button">TENTAR NOVAMENTE</button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+    // =========================================================================
+    // 1. AUDIO PROCEDURAL (WEB AUDIO API) - BLINDADO CONTRA BLOQUEIOS MOBILE
+    // =========================================================================
+    class HorrorAudio {
+      constructor() {
+        this.ctx = null;
+        this.master = null;
+        this.droneOsc = null;
+        this.droneGain = null;
+        this.initialized = false;
+      }
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.55;
+            this.master.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          if (!this.initialized && this.ctx) {
+            this.startDrone();
+            this.initialized = true;
+          }
+        } catch (e) {
+          console.warn('Audio init bypassed:', e);
+        }
+      }
+
+      startDrone() {
+        try {
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc1.type = 'sawtooth';
+          osc1.frequency.value = 41.2; // E1 sombrio
+          osc2.type = 'triangle';
+          osc2.frequency.value = 61.7; // B1 dissonante
+
+          filter.type = 'lowpass';
+          filter.frequency.value = 140;
+
+          gain.gain.value = 0.14;
+
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.master);
+
+          osc1.start();
+          osc2.start();
+          this.droneOsc = osc1;
+          this.droneGain = gain;
+        } catch (_) {}
+      }
+
+      playClick() {
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(950, t);
+          osc.frequency.exponentialRampToValueAtTime(220, t + 0.035);
+          g.gain.setValueAtTime(0.18, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(t);
+          osc.stop(t + 0.045);
+        } catch (_) {}
+      }
+
+      playStep(sprint = false) {
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(sprint ? 105 : 82, t);
+          osc.frequency.exponentialRampToValueAtTime(34, t + 0.09);
+          g.gain.setValueAtTime(sprint ? 0.24 : 0.14, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(t);
+          osc.stop(t + 0.11);
+        } catch (_) {}
+      }
+
+      playSwing() {
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(260, t);
+          osc.frequency.exponentialRampToValueAtTime(75, t + 0.16);
+          g.gain.setValueAtTime(0.28, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(t);
+          osc.stop(t + 0.18);
+        } catch (_) {}
+      }
+
+      playPipeHit() {
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          [420, 685, 1120].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.16 / (i + 1), t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(t);
+            osc.stop(t + 0.3);
+          });
+        } catch (_) {}
+      }
+
+      playGunshot() {
+        if (!this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          const bufferSize = this.ctx.sampleRate * 0.28;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.045));
+          }
+          const noise = this.ctx.createBufferSource
